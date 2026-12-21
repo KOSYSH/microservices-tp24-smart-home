@@ -1,0 +1,55 @@
+services:
+  mariadb:
+    image: docker.io/library/mariadb:11.8
+    environment:
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_DATABASE: smart-house
+      MARIADB_USER: lab
+      MARIADB_PASSWORD: ${DB_PASSWORD:?Renseigner DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${MARIADB_HOST_PORT:-3306}:3306"
+    volumes:
+      - database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  backend:
+    build:
+      context: ./Smart_Home_back
+    ports:
+      - "127.0.0.1:8085:8085"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/smart-house
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.mariadb.jdbc.Driver
+      SPRING_DATASOURCE_USERNAME: lab
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?Renseigner DB_PASSWORD}
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8085/api/controller/categorie/"]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  frontend:
+    tmpfs:
+      - /var/log/nginx:rw,mode=0755,notmpcopyup
+    build:
+      context: ./smartHome-front
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-80}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+  phpmyadmin:
+    image: docker.io/phpmyadmin/phpmyadmin:latest
+    tmpfs:
+      - /var/log/apache2:rw,mode=0755,notmpcopyup
+    environment:
+      PMA_HOST: mariadb
+    ports:
+      - "127.0.0.1:8081:80"
+volumes:
+  database:

@@ -1,0 +1,8 @@
+.env
+.idea/
+target/
+node_modules/
+/Smart_Home_back/src/main/java/
+/smartHome-front/*
+!/smartHome-front/Dockerfile
+!/smartHome-front/.containerignore
